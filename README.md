@@ -1,1 +1,23 @@
-# travel-planner-practice
+# TravelPlanner
+
+Short description: Застосунок для мандрівників, який допомагає планувати подорожі та зберігати нотатки про місця в одному місці.
+
+## MVP features
+- Додати запис про місце (назва, місто, нотатки)
+- Переглянути список записів
+- Редагувати запис
+- Видалити запис
+
+## AI features (planned)
+- AI-1: з вільного тексту створює маршрут на день у вигляді списку пунктів
+- AI-2: відповідає на запитання за нотатками про місця
+- AI-3: за запитом «Сплануй вихідні в ...» вибирає місця й створює поїздку
+
+## Technologies
+- Client: C# (WPF / ASP.NET Core)
+- Server: C# (ASP.NET Core Web API)
+- Database: SQL Server (або SQLite)
+- AI: OpenAI API (LLM)
+
+## How to run
+Will be added later.
