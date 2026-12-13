@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using src.Data;
 using src.Models;
+using src.Validation;
 
 namespace src.Controllers;
 
@@ -12,7 +13,7 @@ public class PlacesController : ControllerBase
     [HttpPost]
     public IActionResult CreatePlace([FromBody] Place place)
     {
-        if (string.IsNullOrWhiteSpace(place.Name) || string.IsNullOrWhiteSpace(place.City))
+        if (!PlaceValidator.IsValid(place))
         {
             return BadRequest("Назва й місто обов'язкові для заповнення.");
         }
@@ -25,7 +26,7 @@ public class PlacesController : ControllerBase
     [HttpGet]
     public IActionResult GetPlaces()
     {
-        var sortedPlaces = PlaceStore.Places.OrderBy(p => p.City).ToList();
+        var sortedPlaces = PlaceStore.GetSortedPlaces();
         return Ok(sortedPlaces);
     }
 
@@ -36,7 +37,7 @@ public class PlacesController : ControllerBase
         var place = PlaceStore.Places.FirstOrDefault(p => p.Id == id);
         if (place == null) return NotFound("Місце не знайдено.");
 
-        if (string.IsNullOrWhiteSpace(updatedPlace.Name) || string.IsNullOrWhiteSpace(updatedPlace.City))
+        if (!PlaceValidator.IsValid(updatedPlace))
         {
             return BadRequest("Назва й місто обов'язкові для заповнення.");
         }
