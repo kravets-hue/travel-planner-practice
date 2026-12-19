@@ -32,7 +32,7 @@ app.UseAuthorization();
 app.MapControllers();
 
 // Тимчасова перевірка 
-app.MapGet("/ai/test", async (AiService ai) =>
-    await ai.AskAsync("You are a helpful assistant.", "Say hello in one short sentence."));
-
+//app.MapGet("/ai/test", async (AiService ai) =>
+  //  await ai.AskAsync("You are a helpful assistant.", "Say hello in one short sentence."));
+//
 app.Run();
