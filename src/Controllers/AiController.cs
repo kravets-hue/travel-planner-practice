@@ -43,6 +43,56 @@ public class AiController : ControllerBase
         }
         return Ok(new { indexed = count });
     }
+
+    private static string LoadAi2Prompt() =>
+        System.IO.File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "Prompts", "ai2-system.txt"));
+
+    [HttpPost("ask")]
+    public async Task<IActionResult> Ask([FromBody] AskRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Question))
+            return BadRequest("Введіть запитання.");
+
+        try
+        {
+            float[] q = await _embeddings.CreateAsync(request.Question);
+            List<string> found = await _store.SearchAsync(q);
+
+            if (found.Count == 0)
+                return Ok(new { answer = "У збережених нотатках немає інформації для відповіді.", sources = found });
+
+            string context = string.Join("\n",
+                found.Select((text, i) => $"[{i + 1}] {text}"));
+            string message = $"CONTEXT:\n{context}\n\nQUESTION: {request.Question}";
+
+            string systemPrompt = LoadAi2Prompt();
+            string answer = await _ai.AskAsync(systemPrompt, message);
+
+            return Ok(new { answer, sources = found });
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(503, new { error = "AI-функція тимчасово недоступна (Ollama не запущена або модель не завантажена). Спробуйте пізніше." });
+        }
+        catch (TaskCanceledException)
+        {
+            return StatusCode(503, new { error = "AI-функція не встигла відповісти вчасно. Спробуйте пізніше." });
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return StatusCode(503, new { error = "AI повернув некоректний формат відповіді. Спробуйте ще раз." });
+        }
+        catch (Exception)
+        {
+            return StatusCode(503, new { error = "Сталася помилка під час роботи AI-функції. Спробуйте пізніше." });
+        }
+    }
+
+    public class AskRequest
+    {
+        public string Question { get; set; } = string.Empty;
+    }
 }
 
 public class RouteRequest
