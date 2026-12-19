@@ -34,4 +34,20 @@ public class VectorStore
         cmd.Parameters.AddWithValue(recordId);
         await cmd.ExecuteNonQueryAsync();
     }
+        public async Task<List<string>> SearchAsync(float[] question, int k = 3)
+    {
+        await using var cmd = _db.CreateCommand(
+            "SELECT content FROM record_embeddings " +
+            "ORDER BY embedding <=> $1 LIMIT $2");
+        cmd.Parameters.AddWithValue(new Vector(question));
+        cmd.Parameters.AddWithValue(k);
+
+        var results = new List<string>();
+        await using var reader = await cmd.ExecuteReaderAsync();
+        while (await reader.ReadAsync())
+        {
+            results.Add(reader.GetString(0));
+        }
+        return results;
+    }
 }
