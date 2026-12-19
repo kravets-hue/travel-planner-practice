@@ -21,3 +21,7 @@ Short description: Застосунок для мандрівників, яки�
 
 ## How to run
 Will be added later.
+
+## AI Setup
+Для роботи AI-функцій потрібно встановити Ollama та завантажити модель:
+ollama pull qwen3:4b-instruct
