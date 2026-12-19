@@ -13,11 +13,23 @@ builder.Services.AddSingleton<IChatClient>(_ =>
     var http = new HttpClient
     {
         BaseAddress = new Uri(builder.Configuration["Ollama:Endpoint"]!),
-        Timeout = TimeSpan.FromMinutes(3)
+        Timeout = TimeSpan.FromMinutes(5)
     };
     return new OllamaApiClient(http, builder.Configuration["Ollama:ChatModel"]!);
 });
+
+builder.Services.AddSingleton<EmbeddingService>(_ =>
+{
+    var http = new HttpClient
+    {
+        BaseAddress = new Uri(builder.Configuration["Ollama:Endpoint"]!),
+        Timeout = TimeSpan.FromMinutes(5)
+    };
+    return new EmbeddingService(builder.Configuration, http);
+});
+
 builder.Services.AddSingleton<AiService>();
+builder.Services.AddSingleton<VectorStore>();
 
 var app = builder.Build();
 
@@ -31,8 +43,4 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
 
-// Тимчасова перевірка 
-//app.MapGet("/ai/test", async (AiService ai) =>
-  //  await ai.AskAsync("You are a helpful assistant.", "Say hello in one short sentence."));
-//
 app.Run();
