@@ -19,4 +19,8 @@ public class EmbeddingService
         ReadOnlyMemory<float> vector = await _gen.GenerateVectorAsync(text);
         return vector.ToArray();
     }
+    public EmbeddingService(IConfiguration config, HttpClient http)
+{
+    _gen = new OllamaApiClient(http, config["Ollama:EmbeddingModel"]!);
+}
 }

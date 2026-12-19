@@ -25,3 +25,10 @@ Will be added later.
 ## AI Setup
 Для роботи AI-функцій потрібно встановити Ollama та завантажити модель:
 ollama pull qwen3:4b-instruct
+
+## RAG / PostgreSQL (pgvector)
+Запуск бази даних:
+```bash
+docker run -d --name ragdb -e POSTGRES_PASSWORD=postgres -p 5433:5432 pgvector/pgvector:pg17
+docker exec ragdb psql -U postgres -c "CREATE EXTENSION IF NOT EXISTS vector;"
+docker exec ragdb psql -U postgres -c "CREATE TABLE record_embeddings (record_id uuid PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
