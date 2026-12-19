@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using src.Data;
 using src.Models;
+using src.Services;
 using src.Validation;
 
 namespace src.Controllers;
@@ -9,20 +10,33 @@ namespace src.Controllers;
 [Route("api/[controller]")]
 public class PlacesController : ControllerBase
 {
-    //  Додати запис 
+    private readonly EmbeddingService _embeddings;
+    private readonly VectorStore _store;
+
+    public PlacesController(EmbeddingService embeddings, VectorStore store)
+    {
+        _embeddings = embeddings;
+        _store = store;
+    }
+
+    private static string BuildFragment(Place place) =>
+        $"Назва: {place.Name}. Місто: {place.City}. Нотатки: {place.Notes}";
+
     [HttpPost]
-    public IActionResult CreatePlace([FromBody] Place place)
+    public async Task<IActionResult> CreatePlace([FromBody] Place place)
     {
         if (!PlaceValidator.IsValid(place))
-        {
             return BadRequest("Назва й місто обов'язкові для заповнення.");
-        }
 
         PlaceStore.Places.Add(place);
+
+        string text = BuildFragment(place);
+        float[] vector = await _embeddings.CreateAsync(text);
+        await _store.SaveAsync(place.Id, text, vector);
+
         return CreatedAtAction(nameof(GetPlaces), new { id = place.Id }, place);
     }
 
-    //Переглянути список
     [HttpGet]
     public IActionResult GetPlaces()
     {
@@ -30,33 +44,35 @@ public class PlacesController : ControllerBase
         return Ok(sortedPlaces);
     }
 
-    //  Редагувати запис 
     [HttpPut("{id}")]
-    public IActionResult UpdatePlace(Guid id, [FromBody] Place updatedPlace)
+    public async Task<IActionResult> UpdatePlace(Guid id, [FromBody] Place updatedPlace)
     {
         var place = PlaceStore.Places.FirstOrDefault(p => p.Id == id);
         if (place == null) return NotFound("Місце не знайдено.");
 
         if (!PlaceValidator.IsValid(updatedPlace))
-        {
             return BadRequest("Назва й місто обов'язкові для заповнення.");
-        }
 
         place.Name = updatedPlace.Name;
         place.City = updatedPlace.City;
         place.Notes = updatedPlace.Notes;
 
+        string text = BuildFragment(place);
+        float[] vector = await _embeddings.CreateAsync(text);
+        await _store.SaveAsync(place.Id, text, vector);
+
         return Ok(place);
     }
 
-    // Видалити запис
     [HttpDelete("{id}")]
-    public IActionResult DeletePlace(Guid id)
+    public async Task<IActionResult> DeletePlace(Guid id)
     {
         var place = PlaceStore.Places.FirstOrDefault(p => p.Id == id);
         if (place == null) return NotFound("Місце не знайдено.");
 
         PlaceStore.Places.Remove(place);
+        await _store.DeleteAsync(id);
+
         return NoContent();
     }
 }

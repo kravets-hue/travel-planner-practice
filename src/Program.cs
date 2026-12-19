@@ -17,7 +17,10 @@ builder.Services.AddSingleton<IChatClient>(_ =>
     };
     return new OllamaApiClient(http, builder.Configuration["Ollama:ChatModel"]!);
 });
+
 builder.Services.AddSingleton<AiService>();
+builder.Services.AddSingleton<EmbeddingService>();
+builder.Services.AddSingleton<VectorStore>();
 
 var app = builder.Build();
 
@@ -31,8 +34,4 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
 
-// Тимчасова перевірка 
-//app.MapGet("/ai/test", async (AiService ai) =>
-  //  await ai.AskAsync("You are a helpful assistant.", "Say hello in one short sentence."));
-//
 app.Run();

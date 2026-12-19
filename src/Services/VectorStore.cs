@@ -1,0 +1,37 @@
+using Npgsql;
+using Pgvector;
+
+namespace src.Services;
+
+public class VectorStore
+{
+    private readonly NpgsqlDataSource _db;
+
+    public VectorStore(IConfiguration config)
+    {
+        var builder = new NpgsqlDataSourceBuilder(
+            config.GetConnectionString("Rag"));
+        builder.UseVector();
+        _db = builder.Build();
+    }
+
+    public async Task SaveAsync(Guid recordId, string content, float[] vector)
+    {
+        await using var cmd = _db.CreateCommand(
+            "INSERT INTO record_embeddings (record_id, content, embedding) " +
+            "VALUES ($1, $2, $3) ON CONFLICT (record_id) " +
+            "DO UPDATE SET content = $2, embedding = $3");
+        cmd.Parameters.AddWithValue(recordId);
+        cmd.Parameters.AddWithValue(content);
+        cmd.Parameters.AddWithValue(new Vector(vector));
+        await cmd.ExecuteNonQueryAsync();
+    }
+
+    public async Task DeleteAsync(Guid recordId)
+    {
+        await using var cmd = _db.CreateCommand(
+            "DELETE FROM record_embeddings WHERE record_id = $1");
+        cmd.Parameters.AddWithValue(recordId);
+        await cmd.ExecuteNonQueryAsync();
+    }
+}
