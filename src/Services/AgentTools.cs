@@ -1,7 +1,7 @@
 using System.ComponentModel;
+using System.Text.Json;
 using src.Data;
 using src.Models;
-using System.Text.Json;
 
 namespace src.Services;
 
@@ -23,9 +23,10 @@ public class AgentTools
     {
         string today = DateTime.Today.ToString("yyyy-MM-dd");
         Actions.Add($"get_today() -> {today}");
-        return today;
+        return PromptData.Wrap("tool_result", today);
     }
-     [Description("Lists saved places. If city is not empty, returns only places in that city.")]
+
+    [Description("Lists saved places. If city is not empty, returns only places in that city.")]
     public string ListPlaces(
         [Description("City name to filter by, or empty for all places")] string city)
     {
@@ -43,11 +44,14 @@ public class AgentTools
             .Select(p => new { id = p.Id, name = p.Name, city = p.City, notes = p.Notes })
             .ToList();
 
-        return result.Count == 0
+        string text = result.Count == 0
             ? "No places found."
             : JsonSerializer.Serialize(result);
+
+        return PromptData.Wrap("tool_result", text);
     }
-        [Description("Creates a new place. Title and city are required.")]
+
+    [Description("Creates a new place. Title and city are required.")]
     public async Task<string> CreatePlace(
         [Description("Name/title of the place")] string title,
         [Description("City where the place is located")] string city,
@@ -56,7 +60,7 @@ public class AgentTools
         Actions.Add($"create_place({title}, {city})");
 
         if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(city))
-            return "Error: title (name) and city are required.";
+            return PromptData.Wrap("tool_result", "Error: title (name) and city are required.");
 
         var place = new Place
         {
@@ -67,10 +71,18 @@ public class AgentTools
 
         PlaceStore.Places.Add(place);
 
-        string text = $"Назва: {place.Name}. Місто: {place.City}. Нотатки: {place.Notes}";
-        float[] vector = await _embeddings.CreateAsync(text);
-        await _store.SaveAsync(place.Id, text, vector);
+        try
+        {
+            string text = $"Назва: {place.Name}. Місто: {place.City}. Нотатки: {place.Notes}";
+            float[] vector = await _embeddings.CreateAsync(text);
+            await _store.SaveAsync(place.Id, text, vector);
+        }
+        catch (Exception)
+        {
+            return PromptData.Wrap("tool_result",
+                "Error: place was added to memory, but vector index is unavailable.");
+        }
 
-        return $"Created place with id {place.Id}.";
+        return PromptData.Wrap("tool_result", $"Created place with id {place.Id}.");
     }
 }

@@ -29,7 +29,7 @@ ollama pull qwen3:4b-instruct
 ## RAG / PostgreSQL (pgvector)
 Запуск бази даних:
 ```bash
-docker run -d --name ragdb -e POSTGRES_PASSWORD=postgres -p 5433:5432 pgvector/pgvector:pg17
+docker run -d --name ragdb -e POSTGRES_PASSWORD=<your-local-password> -p 5433:5432 pgvector/pgvector:pg17
 docker exec ragdb psql -U postgres -c "CREATE EXTENSION IF NOT EXISTS vector;"
 docker exec ragdb psql -U postgres -c "CREATE TABLE record_embeddings (record_id uuid PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
 
@@ -40,3 +40,11 @@ docker exec ragdb psql -U postgres -c "CREATE TABLE record_embeddings (record_id
 - `create_place(title, city, notes)` — створення нового місця з перевіркою (назва й місто обов'язкові).
 
 Цикл агента обмежено 5 ітераціями (`MaximumIterationsPerRequest = 5`).
+
+## Надійність і безпека AI
+- Секрети в User Secrets, Ollama слухає localhost.
+- Таймаути, 2 повторні спроби та circuit breaker (Http.Resilience).
+- Ліміти: 1000 символів на ввід, MaxOutputTokens = 500, 10 запитів/хв на AI.
+- Логування часу й токенів без персональних даних.
+- Prompt injection: дані обгортаються в теги `<user_text>`, `<context>`, `<question>`, `<user_request>`, `<tool_result>`; у промптах блок SECURITY.
+- Набір оцінювання `/ai/eval` з 5 кейсів для AI-1.
