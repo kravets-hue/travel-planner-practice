@@ -30,6 +30,8 @@ builder.Services.AddSingleton<EmbeddingService>(_ =>
 
 builder.Services.AddSingleton<AiService>();
 builder.Services.AddSingleton<VectorStore>();
+builder.Services.AddScoped<AgentTools>();
+builder.Services.AddScoped<AgentService>();
 
 var app = builder.Build();
 
@@ -42,5 +44,9 @@ if (app.Environment.IsDevelopment())
 app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
+
+app.MapGet("/ai/agent-test", async (AgentService agent) =>
+    await agent.RunAsync("Answer in Ukrainian.",
+        "What date is it today?")); // tymchasovo
 
 app.Run();
