@@ -1,50 +1,50 @@
 # TravelPlanner
 
-Short description: Застосунок для мандрівників, який допомагає планувати подорожі та зберігати нотатки про місця в одному місці.
+A travel planning web API for travelers: manage saved places and use local LLM features (AI route generation, RAG over notes, and an AI agent with tools).
 
-## MVP features
-- Додати запис про місце (назва, місто, нотатки)
-- Переглянути список записів
-- Редагувати запис
-- Видалити запис
+![Main screen](docs/screenshots/main.png)
 
-## AI features (planned)
-- AI-1: з вільного тексту створює маршрут на день у вигляді списку пунктів
-- AI-2: відповідає на запитання за нотатками про місця
-- AI-3: за запитом «Сплануй вихідні в ...» вибирає місця й створює поїздку
+## Features
+- CRUD for places (name, city, notes) with validation and A–Z city sorting
+- AI: generate a one-day travel route from free text as structured JSON (AI-1)
+- AI: answer questions over saved place notes using RAG with embeddings and pgvector (AI-2)
+- AI: AI agent with tools (`get_today`, `list_places`, `create_place`; max 5 iterations) (AI-3)
+- Reliability: timeouts, retries, circuit breaker, rate limiting (10/min), prompt-injection protection, eval set `/ai/eval`
 
-## Technologies
-- Client: C# (WPF / ASP.NET Core)
-- Server: C# (ASP.NET Core Web API)
-- Database: SQL Server (або SQLite)
-- AI: OpenAI API (LLM)
+## Tech stack
+C#, .NET 10, ASP.NET Core Web API, PostgreSQL + pgvector, Docker, Ollama (`qwen3:4b-instruct`, `embeddinggemma`), xUnit, Swagger/OpenAPI
 
 ## How to run
-Will be added later.
+1. Start PostgreSQL with pgvector:
+   ```bash
+   docker run -d --name ragdb -e POSTGRES_PASSWORD=<your-password> -p 5433:5432 pgvector/pgvector:pg17
+   docker exec ragdb psql -U postgres -c "CREATE EXTENSION IF NOT EXISTS vector;"
+   docker exec ragdb psql -U postgres -c "CREATE TABLE record_embeddings (record_id uuid PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
+   ```
 
-## AI Setup
-Для роботи AI-функцій потрібно встановити Ollama та завантажити модель:
-ollama pull qwen3:4b-instruct
+2. Configure the connection string via User Secrets:
+   ```bash
+   dotnet user-secrets set "ConnectionStrings:Rag" "Host=localhost;Port=5433;Username=postgres;Password=<your-password>" --project src/src.csproj
+   ```
 
-## RAG / PostgreSQL (pgvector)
-Запуск бази даних:
+3. Pull Ollama models and run the API:
+   ```bash
+   ollama pull qwen3:4b-instruct
+   ollama pull embeddinggemma
+   dotnet run --project src
+   ```
+
+Swagger UI is available at `http://localhost:5025/swagger` after startup.
+
+## Tests
 ```bash
-docker run -d --name ragdb -e POSTGRES_PASSWORD=<your-local-password> -p 5433:5432 pgvector/pgvector:pg17
-docker exec ragdb psql -U postgres -c "CREATE EXTENSION IF NOT EXISTS vector;"
-docker exec ragdb psql -U postgres -c "CREATE TABLE record_embeddings (record_id uuid PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
+dotnet test tests/TravelPlanner.Tests
+```
 
-## AI-3 (Agent)
-Агент працює через `POST /ai/agent` і має 3 інструменти:
-- `get_today` — повертає поточну дату;
-- `list_places(city)` — перелік місць (з фільтром за містом);
-- `create_place(title, city, notes)` — створення нового місця з перевіркою (назва й місто обов'язкові).
+## What I learned
+- Designing a layered ASP.NET Core Web API with validation, refactoring and unit tests
+- Integrating local LLMs via Microsoft Agent Framework: structured output, RAG with pgvector, and tool-calling agents
+- Hardening AI features: resilience, rate limiting, logging, evaluation and prompt-injection protection
 
-Цикл агента обмежено 5 ітераціями (`MaximumIterationsPerRequest = 5`).
-
-## Надійність і безпека AI
-- Секрети в User Secrets, Ollama слухає localhost.
-- Таймаути, 2 повторні спроби та circuit breaker (Http.Resilience).
-- Ліміти: 1000 символів на ввід, MaxOutputTokens = 500, 10 запитів/хв на AI.
-- Логування часу й токенів без персональних даних.
-- Prompt injection: дані обгортаються в теги `<user_text>`, `<context>`, `<question>`, `<user_request>`, `<tool_result>`; у промптах блок SECURITY.
-- Набір оцінювання `/ai/eval` з 5 кейсів для AI-1.
+## Author
+Yurii Kravets - [GitHub](https://github.com/kravets-hue) - [Portfolio](https://kravets-hue.github.io)
