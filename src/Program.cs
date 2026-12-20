@@ -1,6 +1,7 @@
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using src.Services;
+using src.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,8 +46,20 @@ app.UseHttpsRedirection();
 app.UseAuthorization();
 app.MapControllers();
 
-app.MapGet("/ai/agent-test", async (AgentService agent) =>
-    await agent.RunAsync("Answer in Ukrainian.",
-        "What date is it today?")); // tymchasovo
+app.MapPost("/ai/agent", async (AgentRequest request, AgentService agent) =>
+{
+    string instructions = File.ReadAllText(
+        Path.Combine(AppContext.BaseDirectory, "Prompts", "ai3-system.txt"));
+    try
+    {
+        var result = await agent.RunAsync(instructions, request.Text);
+        return Results.Ok(result);
+    }
+    catch (Exception)
+    {
+        return Results.Problem("AI service is not available.");
+    }
+});
+
 
 app.Run();
