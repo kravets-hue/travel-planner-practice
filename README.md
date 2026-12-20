@@ -32,3 +32,11 @@ ollama pull qwen3:4b-instruct
 docker run -d --name ragdb -e POSTGRES_PASSWORD=postgres -p 5433:5432 pgvector/pgvector:pg17
 docker exec ragdb psql -U postgres -c "CREATE EXTENSION IF NOT EXISTS vector;"
 docker exec ragdb psql -U postgres -c "CREATE TABLE record_embeddings (record_id uuid PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"
+
+## AI-3 (Agent)
+Агент працює через `POST /ai/agent` і має 3 інструменти:
+- `get_today` — повертає поточну дату;
+- `list_places(city)` — перелік місць (з фільтром за містом);
+- `create_place(title, city, notes)` — створення нового місця з перевіркою (назва й місто обов'язкові).
+
+Цикл агента обмежено 5 ітераціями (`MaximumIterationsPerRequest = 5`).
