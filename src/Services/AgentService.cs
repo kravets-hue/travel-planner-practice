@@ -25,7 +25,8 @@ public class AgentService
             instructions: instructions,
             tools:
             [
-                AIFunctionFactory.Create(_tools.GetToday, "get_today")
+                AIFunctionFactory.Create(_tools.GetToday, "get_today"),
+                AIFunctionFactory.Create(_tools.ListPlaces, "list_places")
             ]);
 
         AgentResponse response = await agent.RunAsync(userText);
