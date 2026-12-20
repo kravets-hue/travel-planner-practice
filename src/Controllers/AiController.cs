@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using src.Data;
 using src.Services;
 
@@ -11,22 +12,33 @@ public class AiController : ControllerBase
     private readonly AiService _ai;
     private readonly EmbeddingService _embeddings;
     private readonly VectorStore _store;
+    private readonly ILogger<AiController> _logger;
 
-    public AiController(AiService ai, EmbeddingService embeddings, VectorStore store)
+    public AiController(AiService ai, EmbeddingService embeddings,
+        VectorStore store, ILogger<AiController> logger)
     {
         _ai = ai;
         _embeddings = embeddings;
         _store = store;
+        _logger = logger;
     }
 
     [HttpPost("generate-route")]
+    [EnableRateLimiting("ai")]
     public async Task<IActionResult> GenerateRoute([FromBody] RouteRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Text))
             return BadRequest("Опишіть побажання до маршруту.");
 
+        if (request.Text.Length > 1000)
+            return BadRequest("Текст занадто довгий (максимум 1000 символів).");
+
         var (success, data, error) = await _ai.GenerateRouteAsync(request.Text);
-        if (!success) return StatusCode(503, new { error });
+        if (!success)
+        {
+            _logger.LogWarning("AI-1 error: {Error}", error);
+            return StatusCode(503, new { error });
+        }
         return Ok(data);
     }
 
@@ -49,10 +61,14 @@ public class AiController : ControllerBase
             Path.Combine(AppContext.BaseDirectory, "Prompts", "ai2-system.txt"));
 
     [HttpPost("ask")]
+    [EnableRateLimiting("ai")]
     public async Task<IActionResult> Ask([FromBody] AskRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Question))
             return BadRequest("Введіть запитання.");
+
+        if (request.Question.Length > 1000)
+            return BadRequest("Запитання занадто довге (максимум 1000 символів).");
 
         try
         {
@@ -64,28 +80,20 @@ public class AiController : ControllerBase
 
             string context = string.Join("\n",
                 found.Select((text, i) => $"[{i + 1}] {text}"));
-            string message = $"CONTEXT:\n{context}\n\nQUESTION: {request.Question}";
+
+            string message =
+                PromptData.Wrap("context", context) + "\n" +
+                PromptData.Wrap("question", request.Question);
 
             string systemPrompt = LoadAi2Prompt();
-            string answer = await _ai.AskAsync(systemPrompt, message);
+            string answer = await _ai.AskAsync(systemPrompt, message, "ai-2");
 
             return Ok(new { answer, sources = found });
         }
-        catch (HttpRequestException)
+        catch (Exception ex)
         {
-            return StatusCode(503, new { error = "AI-функція тимчасово недоступна (Ollama не запущена або модель не завантажена). Спробуйте пізніше." });
-        }
-        catch (TaskCanceledException)
-        {
-            return StatusCode(503, new { error = "AI-функція не встигла відповісти вчасно. Спробуйте пізніше." });
-        }
-        catch (System.Text.Json.JsonException)
-        {
-            return StatusCode(503, new { error = "AI повернув некоректний формат відповіді. Спробуйте ще раз." });
-        }
-        catch (Exception)
-        {
-            return StatusCode(503, new { error = "Сталася помилка під час роботи AI-функції. Спробуйте пізніше." });
+            _logger.LogError(ex, "AI-2 failed");
+            return StatusCode(503, new { error = "AI-функція тимчасово недоступна, спробуйте пізніше." });
         }
     }
 
