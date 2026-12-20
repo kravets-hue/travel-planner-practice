@@ -51,7 +51,7 @@ public class AgentTools
     public async Task<string> CreatePlace(
         [Description("Name/title of the place")] string title,
         [Description("City where the place is located")] string city,
-        [Description("Short notes about the place")] string notes = "" )
+        [Description("Short notes about the place. Can be empty")] string notes = "")
     {
         Actions.Add($"create_place({title}, {city})");
 
