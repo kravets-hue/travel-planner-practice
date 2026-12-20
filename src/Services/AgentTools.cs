@@ -47,4 +47,30 @@ public class AgentTools
             ? "No places found."
             : JsonSerializer.Serialize(result);
     }
+        [Description("Creates a new place. Title and city are required.")]
+    public async Task<string> CreatePlace(
+        [Description("Name/title of the place")] string title,
+        [Description("City where the place is located")] string city,
+        [Description("Short notes about the place")] string notes = "" )
+    {
+        Actions.Add($"create_place({title}, {city})");
+
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(city))
+            return "Error: title (name) and city are required.";
+
+        var place = new Place
+        {
+            Name = title,
+            City = city,
+            Notes = notes ?? string.Empty
+        };
+
+        PlaceStore.Places.Add(place);
+
+        string text = $"Назва: {place.Name}. Місто: {place.City}. Нотатки: {place.Notes}";
+        float[] vector = await _embeddings.CreateAsync(text);
+        await _store.SaveAsync(place.Id, text, vector);
+
+        return $"Created place with id {place.Id}.";
+    }
 }
